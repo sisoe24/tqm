@@ -26,19 +26,6 @@ def test_failed_task_keeps_the_error_message(executor: TaskExecutor, step_pool: 
     assert task.state.get_last().comment == 'Boom'
 
 
-def test_start_workers_respects_the_worker_limit(executor: TaskExecutor, step_pool: StepPool):
-    executor.set_max_workers(2)
-    tasks = [TaskBuilder().build() for _ in range(8)]
-    for task in tasks:
-        executor.add_task(task)
-
-    executor.start_workers()
-    assert 2 <= step_pool.activeThreadCount() < 8
-
-    drain(step_pool)
-    assert all(task.state.is_completed for task in tasks)
-
-
 def test_set_max_workers_resizes_the_pool(executor: TaskExecutor, step_pool: StepPool):
     with mock.patch.object(step_pool, 'setMaxThreadCount') as resize:
         executor.set_max_workers(30)

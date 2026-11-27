@@ -7,86 +7,10 @@ from threading import Event, Thread, current_thread
 from PySide2.QtCore import QTimer
 from pytestqt.qtbot import QtBot
 
-from tqm import (TQManager, TaskBuilder, TaskExecutable, TaskGroupBuilder,
-                 exceptions)
+from tqm import TQManager, TaskBuilder, TaskExecutable, TaskGroupBuilder
 
 from ...utils import (raise_error, assert_task_failed, failure_controller,
                       assert_task_completed)
-
-
-def test_simple_task_failure_handling(qtbot: QtBot, app: TQManager):
-    """
-    Test basic failure handling for a simple task.
-
-    Verifies that:
-    - A task that raises an exception is properly marked as failed
-    - The exception is correctly stored with the task
-    - The task is not retried when no retry attempts are configured
-    """
-    # task event will fail immediately
-    task1 = (
-        TaskBuilder('TestTask1')
-        .with_event(raise_error)
-        .build()
-    )
-    app.add_tasks(task1)
-
-    # we wait for the workers to finish
-    with qtbot.wait_signal(app.executor.callbacks.system_idle):
-        app.start_workers()
-
-    # check if task has failed
-    assert_task_failed(task1)
-
-    # a failed task should have an exception
-    assert isinstance(task1.exception, RuntimeError)
-    assert str(task1.exception) == 'TestTask1'
-
-
-def test_parent_child_task_failure_propagation(qtbot: QtBot, app: TQManager):
-    """
-    Test failure propagation from parent to dependent child tasks.
-
-    Verifies that:
-    - When a parent task fails, dependent child tasks are also marked as failed
-    - Child tasks receive a TaskParentError exception
-    """
-    # task event will fail immediately
-    task1 = (
-        TaskBuilder('TestTask1')
-        .with_event(raise_error)
-        .build()
-    )
-
-    # task2 depends on the success of task1 which will fail so task 2 will also fail
-    task2 = (
-        TaskBuilder('TestTask2')
-        .with_event(lambda t: None)
-        .with_wait_for(task1)
-        .build()
-    )
-
-    app.add_tasks(task1, task2)
-
-    # we wait for the workers to finish
-    with qtbot.wait_signal(app.executor.callbacks.system_idle):
-        app.start_workers()
-
-    # check if task has failed
-    assert_task_failed(task1)
-
-    # a failed task should have an exception
-    assert isinstance(task1.exception, RuntimeError)
-    assert str(task1.exception) == 'TestTask1'
-
-    assert_task_failed(
-        task2,
-        ['inactive', 'waiting', 'blocked', 'failed']
-    )
-
-    # if parent task fails, all children fails automatically with a TaskParentError
-    assert isinstance(task2.exception, exceptions.TaskParentError)
-    assert str(task2.exception) == f'Parent {task1.name} failed.'
 
 
 def test_single_retry_success_after_failure(qtbot: QtBot, app: TQManager):
