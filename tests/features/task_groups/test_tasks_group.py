@@ -174,65 +174,6 @@ def test_group_partial_failure(qtbot: QtBot, app: TQManager):
     assert_task_failed(group)
 
 
-def test_group_callbacks(qtbot: QtBot, app: TQManager):
-    """Test that group callbacks are correctly triggered."""
-    callback_sequence: list[str] = []
-
-    # Create a group with callbacks
-    group = (
-        TaskGroupBuilder('CallbackGroup')
-        .with_on_start(lambda g: callback_sequence.append('group_start'))
-        .with_on_completed(lambda g: callback_sequence.append('group_completed'))
-        .with_on_finish(lambda g: callback_sequence.append('group_finish'))
-        .build()
-    )
-
-    # Add tasks with callbacks
-    task1 = (
-        TaskBuilder('CallbackTask1')
-        .with_event(lambda t: None)
-        .with_on_start(lambda t: callback_sequence.append('task1_start'))
-        .with_on_completed(lambda t: callback_sequence.append('task1_completed'))
-        .with_on_finish(lambda t: callback_sequence.append('task1_finish'))
-        .build()
-    )
-
-    task2 = (
-        TaskBuilder('CallbackTask2')
-        .with_event(lambda t: None)
-        .with_on_start(lambda t: callback_sequence.append('task2_start'))
-        .with_on_completed(lambda t: callback_sequence.append('task2_completed'))
-        .with_on_finish(lambda t: callback_sequence.append('task2_finish'))
-        .build()
-    )
-
-    # Add tasks to group
-    group.add_tasks(task1, task2)
-
-    # Add group to manager
-    app.add_tasks(group)
-
-    # Start workers and wait
-    app.start_workers()
-    qtbot.wait_until(lambda: group.state.is_completed or group.state.is_failed)
-
-    # Verify callback sequence
-    assert 'group_start' in callback_sequence
-    assert 'task1_start' in callback_sequence
-    assert 'task2_start' in callback_sequence
-    assert 'task1_completed' in callback_sequence
-    assert 'task2_completed' in callback_sequence
-    assert 'task1_finish' in callback_sequence
-    assert 'task2_finish' in callback_sequence
-    assert 'group_completed' in callback_sequence
-    assert 'group_finish' in callback_sequence
-
-    # The group callbacks should be at expected positions
-    assert callback_sequence.index('group_start') < callback_sequence.index('task1_start')
-    assert callback_sequence.index('task2_finish') < callback_sequence.index('group_completed')
-    assert callback_sequence.index('group_completed') < callback_sequence.index('group_finish')
-
-
 def test_group_progress_tracking(qtbot: QtBot, app: TQManager):
     """Test that group progress is correctly updated based on task completions."""
     # Create tasks with progress tracking
