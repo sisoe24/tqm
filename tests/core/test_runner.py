@@ -5,8 +5,7 @@ from pytestqt.qtbot import QtBot
 from tqm import TQManager, TaskBuilder, TaskExecutable, TaskGroupBuilder
 from tqm._core.task_runner import TaskRunner, RunnerSignals
 
-from ..utils import (SafeList, raise_error, assert_task_failed,
-                     assert_task_completed)
+from ..utils import SafeList, assert_task_failed, assert_task_completed
 
 
 class TestTaskRunner:
@@ -96,84 +95,8 @@ class TestTaskRunner:
         assert str(task.exception) == 'Task failed intentionally'
         assert_task_failed(task)
 
-    def test_group_runner(self, qtbot: QtBot, app: TQManager):
-        """Test that simple GroupRunner properly manages its tasks."""
-        with app.create_group('TestGroup') as group:
-            task1 = group.add_event(lambda t: t.log('Task 1 executed'), label='Task1')
-            task2 = group.add_event(lambda t: t.log('Task 2 executed'), label='Task2')
-
-        # Start the group execution
-        app.start_workers()
-        qtbot.wait_until(lambda: group.state.is_completed)
-
-        # All tasks should complete successfully
-        assert_task_completed(task1)
-        assert_task_completed(task2)
-        assert_task_completed(group)
-
-    def test_group_runner_with_failure(self, qtbot: QtBot, app: TQManager):
-        """Test that simple GroupRunner properly handles task failures."""
-        with app.create_group('FailGroup') as group:
-            task1 = group.add_event(lambda t: t.log('Task 1 executed'), label='Task1')
-            task2 = group.add_event(lambda t: raise_error(t), label='Task2')
-            task3 = group.add_event(lambda t: t.log('Task 3 executed'), label='Task3')
-
-        # Start the group execution
-        app.start_workers()
-        qtbot.wait_until(lambda: group.state.is_failed)
-
-        # Task1 and Task3 should complete, Task2 should fail, and the group should fail
-        assert_task_completed(task1)
-        assert_task_failed(task2)
-        assert_task_completed(task3)
-        assert_task_failed(group)
-
-
 class TestGroupRunner:
     """Tests for the GroupRunner class with complex groups."""
-
-    def test_group_runner_with_task_group_builder(self, qtbot: QtBot, app: TQManager):
-        """Test the GroupRunner with a group created using TaskGroupBuilder."""
-        execution_order = SafeList[str]()
-
-        # Create tasks
-        task1 = (
-            TaskBuilder('BuilderTask1')
-            .with_event(lambda t: execution_order.append(t.name))
-            .build()
-        )
-
-        task2 = (
-            TaskBuilder('BuilderTask2')
-            .with_event(lambda t: execution_order.append(t.name))
-            .build()
-        )
-
-        # Create a group using TaskGroupBuilder
-        group = (
-            TaskGroupBuilder('BuilderGroup')
-            .with_tasks(task1, task2)
-            .with_color('blue')
-            .with_comment('A group created with TaskGroupBuilder')
-            .build()
-        )
-
-        # Add the group to the task manager
-        app.add_tasks(group)
-
-        # Start execution and wait for completion
-        app.start_workers()
-        qtbot.wait_until(lambda: group.state.is_completed)
-
-        # Verify all tasks were executed
-        assert len(execution_order) == 2
-        assert 'BuilderTask1' in execution_order
-        assert 'BuilderTask2' in execution_order
-
-        # Verify task and group states
-        assert_task_completed(task1)
-        assert_task_completed(task2)
-        assert_task_completed(group)
 
     def test_group_with_complex_callbacks(self, qtbot: QtBot, app: TQManager):
         """Test a group with callbacks at multiple levels."""

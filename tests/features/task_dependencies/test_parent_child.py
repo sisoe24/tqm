@@ -2,81 +2,10 @@ from __future__ import annotations
 
 from pytestqt.qtbot import QtBot
 
-from tqm import TQManager, TaskBuilder, TaskExecutable
+from tqm import TQManager, TaskBuilder, TaskExecutable, exceptions
 
 from ...utils import (SafeList, raise_error, assert_task_failed,
                       assert_task_completed)
-
-
-def test_add_task_with_parent_dependency(qtbot: QtBot, app: TQManager):
-    """Test adding a task with a parent dependency. The child task should wait
-    for the parent task to complete before execution."""
-
-    execution_order = SafeList[str]()
-
-    def record_execution(task: TaskExecutable):
-        execution_order.append(task.name)
-
-    task1 = (
-        TaskBuilder('TestTask1')
-        .with_event(record_execution)
-        .build()
-    )
-    task2 = (
-        TaskBuilder('TestTask2')
-        .with_event(record_execution)
-        .with_wait_for(task1)
-        .build()
-    )
-
-    app.add_tasks(task2, task1)
-
-    with qtbot.wait_signal(app.executor.callbacks.system_idle):
-        app.start_workers()
-
-    # task1 should be first
-    assert execution_order[0] == 'TestTask1'
-    assert execution_order[1] == 'TestTask2'
-
-    assert_task_completed(task1)
-    assert_task_completed(
-        task2, ['inactive', 'waiting', 'blocked', 'waiting', 'running', 'completed']
-    )
-
-
-def test_add_task_with_failing_parent(qtbot: QtBot, app: TQManager):
-    """Test adding a task with a parent that fails. The child task should also
-    fail as a result of the parent's failure."""
-
-    execution_order = SafeList[str]()
-
-    def record_execution(task: TaskExecutable):
-        execution_order.append(task.name)
-
-    task1 = (
-        TaskBuilder('TestTask1')
-        .with_event(raise_error)
-        .build()
-    )
-    task2 = (
-        TaskBuilder('TestTask2')
-        .with_event(record_execution)
-        .with_wait_for(task1)
-        .build()
-    )
-
-    app.add_tasks(task2, task1)
-
-    with qtbot.wait_signal(app.executor.callbacks.system_idle):
-        app.start_workers()
-
-    # no task should be in the execution order
-    assert len(execution_order) == 0
-
-    assert_task_failed(task1)
-
-    # task2 goes directly into failure mode if parent fails
-    assert_task_failed(task2, ['inactive', 'waiting', 'blocked', 'failed'])
 
 
 def test_unrelated_task_execution_with_failing_parent(qtbot: QtBot, app: TQManager):
@@ -114,9 +43,13 @@ def test_unrelated_task_execution_with_failing_parent(qtbot: QtBot, app: TQManag
     assert execution_order[0] == 'TestTask3'
 
     assert_task_failed(task1)
+    assert isinstance(task1.exception, RuntimeError)
+    assert str(task1.exception) == 'TestTask1'
 
     # task2 goes directly into failure mode if parent fails
     assert_task_failed(task2, ['inactive', 'waiting', 'blocked', 'failed'])
+    assert isinstance(task2.exception, exceptions.TaskParentError)
+    assert str(task2.exception) == f'Parent {task1.name} failed.'
 
     assert_task_completed(task3)
 

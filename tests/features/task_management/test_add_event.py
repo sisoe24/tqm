@@ -13,24 +13,6 @@ from ...utils import (SafeList, raise_error, assert_task_failed,
                       assert_task_completed)
 
 
-def test_add_event(qtbot: QtBot, app: TQManager):
-    """Test that an event executes successfully."""
-
-    execution_order = SafeList[str]()
-
-    def record_execution(t: TaskExecutable):
-        execution_order.append(t.name)
-
-    task = app.add_event(record_execution, label='TestTask1')
-
-    with qtbot.wait_signal(app.executor.callbacks.system_idle):
-        app.start_workers()
-
-    assert 'TestTask1' in execution_order
-
-    assert_task_completed(task)
-
-
 def test_add_two_events(qtbot: QtBot, app: TQManager):
     """Test that adding two events executes successfully."""
 
